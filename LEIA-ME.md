@@ -116,7 +116,7 @@ Cada conta joga em **uma janela por vez**: se você abrir o jogo em outra aba ou
 - **Sem fogo amigo:** o dardo atravessa os colegas do mesmo time.
 - O nome dos colegas de time aparece com a cor do time, inclusive através das paredes.
 - Cada acerto que derruba um adversário vale 1 ponto para o jogador e para o time. Ao fim da rodada, aparece o time vencedor e o placar zera.
-- **Hambúrgueres 🍔** espalhados pelo mapa, inclusive nos andares e telhados. Quem passa por um **guarda** o hambúrguer (só 1 por vez, mesmo com a vida cheia) e **come apertando F**: +50 de vida. Ele reaparece 25 segundos depois. Quem cai perde o hambúrguer guardado.
+- **Hambúrgueres 🍔** espalhados pelo mapa, inclusive nos andares e telhados. Quem passa por um **guarda** o hambúrguer (só 1 por vez, mesmo com a vida cheia) e **come apertando F ou Y no controle**: +50 de vida. Ele reaparece 25 segundos depois. Quem cai perde o hambúrguer guardado.
 - **Tiro na cabeça** tira **50% a mais** (o Mega Trovão derruba com um tiro no corpo e um na cabeça).
 - **A munição acaba:** cada arma começa com o pente cheio e mais 1 pente de reserva. **Caixas de munição 📦** azuis e laranja ficam pelo mapa: cada uma dá +1 pente de cada arma e volta 20 segundos depois. Ao renascer, a munição volta ao começo.
 - Os blasters têm **30 dardos** por pente; o **Arco de Espuma**, 12 flechas.
@@ -167,6 +167,24 @@ Cada conta joga em **uma janela por vez**: se você abrir o jogo em outra aba ou
 | Tab | placar dos times |
 | M | som |
 | Esc | pausa e configurações |
+
+### Controle no navegador
+
+Conecte um controle de layout padrão (como o Xbox ou o GameSir Kaleid no PC), abra o jogo em HTTPS ou em `localhost` e aperte um botão com a página em foco.
+
+| Controle | Ação |
+|---|---|
+| Analógico esquerdo / clique | Andar com velocidade proporcional / alternar corrida enquanto avança |
+| Analógico direito / clique | Mirar / alternar a câmera |
+| A / B | Pular ou subir na água / agachar enquanto segura, deslizar durante a corrida |
+| RT / LT | Atirar (segure e solte com o arco) / mira de rifle do Mega Trovão |
+| X / Y | Recarregar / comer o hambúrguer guardado (+50 de vida) |
+| LB / RB | Arma anterior / próxima arma disponível |
+| View | Mostrar o placar enquanto segura |
+| Direcional ↑ | Abrir as frases prontas. Escolha com o direcional, envie com A ou feche com B |
+| Menu | Pausar ou continuar |
+
+No lobby e na pausa, navegue com ↑/↓, ajuste opções com ←/→ e confirme com A. A sensibilidade do analógico direito pode ser ajustada em Conforto.
 
 ## Conforto para cinetose
 

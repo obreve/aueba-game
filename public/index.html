@@ -108,6 +108,7 @@
   #chatMenu .ttl { font-weight: 800; margin-bottom: 6px; }
   #chatMenu .ttl small { color: #9fb2d9; font-weight: 400; }
   #chatOpcoes { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; }
+  .falaSelecionada, #lobby :focus-visible, #pause :focus-visible, #criarSala :focus-visible { outline: 2px solid #fde68a; outline-offset: 2px; }
   #chatOpcoes kbd { display: inline-block; min-width: 18px; text-align: center; margin-right: 6px; }
   #chatDica { position: fixed; left: 286px; bottom: 22px; color: #ffffff99; font-size: 13px; }
   #denunciaBox { text-align: left; background: #0b1426; border: 2px solid #2b3f6b; border-radius: 12px; padding: 10px 12px; margin: 10px 0; font-size: 14px; }
@@ -194,6 +195,15 @@
           <kbd>V</kbd> 1ª / 3ª pessoa &nbsp; <kbd>Tab</kbd> placar<br>
           <kbd>T</kbd> falar (frases prontas e emojis)<br>
           <kbd>Esc</kbd> pausa e configurações
+          <details><summary>🎮 Controle (padrão Xbox)</summary>
+            Aperte um botão para o navegador reconhecer o controle.<br>
+            Analógico esquerdo anda, clique para correr. Analógico direito mira, clique para mudar a câmera.<br>
+            A pula ou sobe na água. Segure B para agachar, ou aperte B durante a corrida para deslizar.<br>
+            RT atira (arco: segure e solte). LT usa a mira do Mega Trovão.<br>
+            X recarrega, <b>Y come o hambúrguer guardado</b>. LB/RB trocam de arma.<br>
+            Segure View para o placar. ↑ abre as falas, direcional escolhe, A envia e B fecha.<br>
+            Menu pausa ou continua. Nos menus, ↑/↓ navegam, ←/→ ajustam e A confirma.
+          </details>
         </div>
       </div>
     </div>
@@ -246,14 +256,14 @@
   <div id="feed"></div>
   <div id="chatLog"></div>
   <div id="chatMenu" class="panel hidden">
-    <div class="ttl">💬 Falar <small>(T fecha)</small></div>
+    <div class="ttl">💬 Falar <small>(T ou B fecha · A envia)</small></div>
     <div id="chatOpcoes"></div>
   </div>
-  <div id="chatDica">T: falar</div>
+  <div id="chatDica">T / ↑: falar</div>
   <div id="invBox" class="panel hidden"></div>
   <div id="lentoAviso" class="hidden">🐌 Gosma! Você está mais lento</div>
   <div id="hpBox" class="panel"><b id="myName"></b> <span id="hpTxt" style="float:right">100</span><div id="hpBar"><div id="hpFill"></div></div></div>
-  <div id="lancheBox" class="panel hidden">🍔 <kbd>F</kbd> comer</div>
+  <div id="lancheBox" class="panel hidden">🍔 <kbd>F</kbd> / <kbd>Y</kbd> comer</div>
   <div id="wsel" class="panel"></div>
   <div id="ammoBox" class="panel"><div id="wname"></div><div id="ammo"></div><div id="reloadMsg"></div></div>
   <div id="center"></div>

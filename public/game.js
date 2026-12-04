@@ -10,6 +10,7 @@ import { makeRobo, makeDesmonte } from './robo.js';
 import { makeBilus, makePixelBurst, makeHeartMesh, makeGooBall, makeFartBall, makeFartCloud, makeShockwave } from './bilus.js';
 import { makeCharacter, decodeLook, encodeLook, randomLook, LOOK_KEY, SETTINGS_KEY } from './character.js';
 import { ChunkRenderer, addSurroundings } from './voxel-render.js';
+import { criarLeitor, navegarMenu } from './controle.js';
 import { criarMinimapa } from './minimapa.js';
 
 const $ = id => document.getElementById(id);
@@ -19,8 +20,9 @@ const SETTINGS_DEF = [
   { k: 'cam', label: 'Câmera', type: 'select', def: '1', opts: [['1', '1ª pessoa'], ['3', '3ª pessoa (atrás do boneco)']] },
   { k: 'fov', label: 'Campo de visão', type: 'range', min: 70, max: 110, step: 1, def: 95 },
   { k: 'sens', label: 'Sensibilidade', type: 'range', min: 1, max: 20, step: 1, def: 6 },
+  { k: 'sensPad', label: 'Sensibilidade do controle', type: 'range', min: 1, max: 20, step: 1, def: 6 },
   { k: 'zoom', label: 'Zoom da mira de rifle', type: 'select', def: 'suave', opts: [['suave', 'Suave'], ['instantaneo', 'Instantâneo']] },
-  { k: 'invertY', label: 'Inverter mouse (vertical)', type: 'select', def: 'no', opts: [['no', 'Não'], ['yes', 'Sim']] },
+  { k: 'invertY', label: 'Inverter mira (vertical)', type: 'select', def: 'no', opts: [['no', 'Não'], ['yes', 'Sim']] },
   { k: 'cross', label: 'Mira fixa', type: 'select', def: 'cross', opts: [['cross', 'Cruz'], ['dot', 'Ponto'], ['circle', 'Círculo + ponto'], ['big', 'Cruz grande']] },
   { k: 'crossColor', label: 'Cor da mira', type: 'select', def: '#22ff55', opts: [['#22ff55', 'Verde'], ['#ffffff', 'Branca'], ['#ffee00', 'Amarela'], ['#00e5ff', 'Ciano'], ['#ff3bf2', 'Rosa']] },
   { k: 'crossSize', label: 'Tamanho da mira', type: 'range', min: 1, max: 4, step: 1, def: 2 },
@@ -356,11 +358,13 @@ async function refreshRooms() {
     list = await r.json();
   } catch { return; }
   roomsCache = list;
+  const focoSala = document.activeElement?.dataset.sala;
+  const focoTime = document.activeElement?.dataset.time;
   const el = $('roomList'); el.innerHTML = '';
   if (!list.length) el.innerHTML = '<span style="color:#9fb2d9;font-size:14px">Nenhuma sala aberta agora. Crie a primeira em <b>➕ Criar sala</b>!</span>';
   if (!list.some(r => r.name === selectedRoom)) selectedRoom = list.length === 1 ? list[0].name : (list.find(r => r.minha) || {}).name || '';
   for (const r of list) {
-    const b = document.createElement('button'); b.className = 'opt room' + (r.name === selectedRoom ? ' sel' : '');
+    const b = document.createElement('button'); b.dataset.sala = r.name; b.className = 'opt room' + (r.name === selectedRoom ? ' sel' : '');
     const t = document.createElement('b'); t.textContent = (r.lock ? '🔒 ' : '') + (r.minha ? '👑 ' : '') + (r.titulo || r.name); b.appendChild(t);
     const sm = document.createElement('small');
     const modo = r.modo === 'bilus' ? '👾 Defender Guaréba City' : r.modo === 'robos' ? `🤖 ${r.robos} robôs · ${r.dificuldade}` : r.teams.length ? r.teams.map(x => x.name).join(' × ') : (NOME_MODO[r.modo] || 'todos contra todos');
@@ -375,6 +379,8 @@ async function refreshRooms() {
   renderMinhaSala(list.find(r => r.minha));
   $('novaSalaBtn').classList.toggle('hidden', list.some(r => r.minha));
   renderTeamPick();
+  if (focoSala) Array.from(el.children).find(b => b.dataset.sala === focoSala)?.focus({ preventScroll: true });
+  if (focoTime) Array.from($('teamGrid').children).find(b => b.dataset.time === focoTime)?.focus({ preventScroll: true });
 }
 
 // ---------- Minha sala (o dono vê a senha, tira jogadores e fecha) ----------
@@ -456,11 +462,11 @@ function renderTeamPick() {
   if (chosenTeam >= r.teams.length) chosenTeam = -1;
   g.innerHTML = '';
   r.teams.forEach((t, i) => {
-    const b = document.createElement('button'); b.className = 'opt team' + (i === chosenTeam ? ' sel' : '');
+    const b = document.createElement('button'); b.dataset.time = String(i); b.className = 'opt team' + (i === chosenTeam ? ' sel' : '');
     b.style.setProperty('--tc', hex(t.color));
     b.textContent = t.name;
     const sm = document.createElement('small'); sm.textContent = `${t.count} jogador${t.count === 1 ? '' : 'es'}`; b.appendChild(sm);
-    b.onclick = () => { chosenTeam = i; renderTeamPick(); updatePreview(); };
+    b.onclick = () => { chosenTeam = i; renderTeamPick(); g.children[i]?.focus({ preventScroll: true }); updatePreview(); };
     g.appendChild(b);
   });
 }
@@ -478,6 +484,7 @@ function initPreview() {
   const loop = () => {
     if (!pv.alive) return;
     requestAnimationFrame(loop);
+    controleLobby();
     const w = cv.clientWidth, h = cv.clientHeight;
     if (cv.width !== Math.floor(w * r.getPixelRatio())) { r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
     if (pv.avatar) pv.avatar.root.rotation.y += 0.006;
@@ -669,7 +676,7 @@ function onMsg(m) {
     case 'score': scores = m.list; teamScores = m.ts || []; renderScores(); break;
     case 'kit': {
       const k = kitMeshes[m.id]; if (k) k.visible = !!m.on;
-      if (!m.on && m.by === myId) { me.lanche = 1; sfx('eat'); centro('<p style="color:#86efac;font-weight:800">🍔 Você guardou um hambúrguer! Aperte <b>F</b> para comer (+50 de vida)</p>', 2200); }
+      if (!m.on && m.by === myId) { me.lanche = 1; sfx('eat'); centro('<p style="color:#86efac;font-weight:800">🍔 Você guardou um hambúrguer! Aperte <b>F</b> ou <b>Y</b> no controle para comer (+50 de vida)</p>', 2200); }
       break;
     }
     case 'round':
@@ -717,7 +724,7 @@ function enterGame(m) {
   renderWeaponBar();
   renderSettings($('settingsPause'));
   $('pause').querySelector('h1').textContent = 'Pronto para jogar!';
-  $('pause').querySelector('.sub').textContent = 'Clique em Continuar para entrar na arena. Esc abre este menu de novo.';
+  $('pause').querySelector('.sub').textContent = 'Clique em Continuar ou aperte Menu no controle para entrar na arena.';
   $('pause').classList.remove('hidden');
   renderDonoPausa(); renderDenuncia();
   setInterval(() => {
@@ -861,18 +868,126 @@ function makeCaixa() {
 }
 
 // =================== Entrada ===================
+const leitor = criarLeitor();
+let partidaControle = false, entradaPad = null, corridaPad = false, indiceFala = 0;
+let apiControleDisponivel = true;
+
+function lerControle() {
+  if (!apiControleDisponivel || document.hidden || !document.hasFocus()) return null;
+  try { return leitor.ler(navigator.getGamepads?.()); }
+  catch { apiControleDisponivel = false; return null; } // iframe sem permissão para a API
+}
+
+function mostrarPartida() {
+  $('pause').classList.add('hidden');
+  $('pause').querySelector('h1').textContent = 'Pausa';
+  $('pause').querySelector('.sub').textContent = 'O jogo continua para os outros. Ajuste o conforto abaixo.';
+  leitor.bloquearSegurados();
+}
+
+function pausar() {
+  if (!inGame || !$('pause').classList.contains('hidden')) return;
+  partidaControle = false; entradaPad = null; corridaPad = false;
+  for (const k in keys) keys[k] = false;
+  mouseDir = mouseDown = clickQueued = false;
+  me.puxando = 0; me.desliza = null;
+  abrirChat(false); $('board').classList.add('hidden');
+  $('denMsg').textContent = ''; renderSettings($('settingsPause')); renderDonoPausa(); renderDenuncia();
+  $('pause').classList.remove('hidden');
+  $('resumeBtn').focus();
+  if (document.pointerLockElement) document.exitPointerLock();
+  leitor.bloquearSegurados();
+}
+
+function continuarControle() {
+  partidaControle = true;
+  mostrarPartida();
+}
+
+function trocarArma(passo) {
+  const lista = ORDEM_ARMAS.filter(id => id !== BAZOOKA || me.ammo[BAZOOKA] > 0);
+  const i = Math.max(0, lista.indexOf(me.w));
+  if (me.w !== BAZOOKA) me.prevW = me.w;
+  setWeapon(lista[(i + passo + lista.length) % lista.length]);
+}
+
+function alternarCamera() {
+  settings.cam = settings.cam === '1' ? '3' : '1'; save();
+}
+
+function tentarDeslizar(correndo) {
+  if (correndo && me.onGround && !me.desliza && performance.now() > me.deslizeEspera)
+    me.desliza = { fim: performance.now() + DESLIZE.dura * 1000, yaw: me.yaw };
+}
+
+function selecionarFala(indice) {
+  const itens = $('chatOpcoes').children;
+  itens[indiceFala]?.classList.remove('falaSelecionada');
+  indiceFala = (indice + itens.length) % itens.length;
+  itens[indiceFala]?.classList.add('falaSelecionada');
+}
+
+function atualizarControle(dt) {
+  const c = lerControle();
+  const anterior = entradaPad;
+  entradaPad = null;
+  if (!c) {
+    if (partidaControle) pausar();
+    else if (anterior) { corridaPad = false; me.puxando = 0; $('board').classList.toggle('hidden', !keys.Tab); }
+    return;
+  }
+  const p = c.apertou;
+  if (!$('pause').classList.contains('hidden')) {
+    if (p('menu') || p('b')) continuarControle();
+    else navegarMenu($('pause'), c, $('resumeBtn'), el => el === $('resumeBtn') ? continuarControle() : el.click());
+    return;
+  }
+  if (p('menu')) { pausar(); return; }
+  if (chatAberto) {
+    if (p('a')) { send({ t: 'chat', f: indiceFala }); abrirChat(false); }
+    else if (p('b')) abrirChat(false);
+    else if (p('baixo') || p('cima') || p('direita') || p('esquerda'))
+      selecionarFala(indiceFala + (p('baixo') ? 2 : p('cima') ? -2 : p('direita') ? 1 : -1));
+    leitor.bloquearSegurados();
+    return;
+  }
+  if (p('cima')) { me.puxando = 0; corridaPad = false; $('board').classList.toggle('hidden', !keys.Tab); abrirChat(true); selecionarFala(0); return; }
+  entradaPad = c;
+  if (p('view') || (anterior?.segurou('view') && !c.segurou('view'))) {
+    $('board').classList.toggle('hidden', !(keys.Tab || c.segurou('view')));
+    if (p('view')) renderScores();
+  }
+  if (p('ls')) corridaPad = !corridaPad;
+  if (c.movimento[1] >= 0) corridaPad = false;
+  if (p('b')) tentarDeslizar(corridaPad && c.movimento[1] < 0);
+  if (p('y')) comer();
+  if (p('x')) startReload();
+  if (p('lb')) trocarArma(-1);
+  if (p('rb')) trocarArma(1);
+  if (p('rs')) alternarCamera();
+  const velocidade = (Number(settings.sensPad) * 0.35) * dt / (1 + me.zoom);
+  me.yaw -= c.mira[0] * velocidade;
+  me.pitch = Math.max(-1.45, Math.min(1.45, me.pitch - c.mira[1] * velocidade * (settings.invertY === 'yes' ? -1 : 1)));
+}
+
+function controleLobby() {
+  const c = lerControle();
+  if (!c) return;
+  const modal = !$('criarSala').classList.contains('hidden');
+  if (modal && c.apertou('b')) { fecharCriarSala(); $('novaSalaBtn').focus(); return; }
+  navegarMenu(modal ? $('criarSala') : $('lobby'), c, modal ? $('csCancelar') : $('playBtn'), el => el.click());
+}
+
 function bindInput() {
   const cv = $('game');
   cv.addEventListener('click', () => { if (inGame && !locked) cv.requestPointerLock?.()?.catch?.(() => {}); });
   document.addEventListener('pointerlockchange', () => {
     locked = document.pointerLockElement === cv;
-    if (locked) {
-      $('pause').classList.add('hidden');
-      $('pause').querySelector('h1').textContent = 'Pausa';
-      $('pause').querySelector('.sub').textContent = 'O jogo continua para os outros. Ajuste o conforto abaixo.';
-    }
-    else if (inGame) { for (const k in keys) keys[k] = false; mouseDown = false; abrirChat(false); $('denMsg').textContent = ''; renderSettings($('settingsPause')); renderDonoPausa(); renderDenuncia(); $('pause').classList.remove('hidden'); }
+    if (locked) { partidaControle = false; mostrarPartida(); }
+    else pausar();
   });
+  window.addEventListener('blur', pausar);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pausar(); });
   $('resumeBtn').onclick = () => { const p = cv.requestPointerLock?.(); if (p && p.catch) p.catch(() => setTimeout(() => cv.requestPointerLock(), 600)); };
   $('leaveBtn').onclick = () => { inGame = false; ws?.close(); location.reload(); };
   document.addEventListener('mousemove', e => {
@@ -887,8 +1002,9 @@ function bindInput() {
   document.addEventListener('contextmenu', e => { if (inGame) e.preventDefault(); });
   document.addEventListener('keydown', e => {
     if (!inGame) return;
-    if (e.code === 'Tab') { e.preventDefault(); $('board').classList.remove('hidden'); renderScores(); return; }
-    if (!locked) return;
+    if (e.code === 'Escape' && partidaControle) { pausar(); return; }
+    if (e.code === 'Tab') { keys.Tab = true; e.preventDefault(); $('board').classList.remove('hidden'); renderScores(); return; }
+    if (!locked && !partidaControle) return;
     // Chat de frases prontas: T abre/fecha; com o painel aberto, as teclas escolhem a fala
     if (e.code === 'KeyT') { abrirChat(!chatAberto); return; }
     if (chatAberto) {
@@ -906,21 +1022,19 @@ function bindInput() {
     // C: agachar (segurando). Correndo (Shift + W), C desliza.
     if (e.code === 'KeyC' && !e.repeat) {
       const correndo = (keys.ShiftLeft || keys.ShiftRight) && (keys.KeyW || keys.ArrowUp) && me.onGround;
-      if (correndo && !me.desliza && performance.now() > me.deslizeEspera) me.desliza = { fim: performance.now() + DESLIZE.dura * 1000, yaw: me.yaw };
+      tentarDeslizar(correndo);
     }
-    if (e.code === 'KeyV') { settings.cam = settings.cam === '1' ? '3' : '1'; save(); }
+    if (e.code === 'KeyV') alternarCamera();
     if (e.code === 'KeyM') { settings.sound = settings.sound === 'on' ? 'off' : 'on'; save(); feed(settings.sound === 'on' ? '🔊 Som ligado' : '🔇 Som desligado'); }
     if (e.code === 'Space') e.preventDefault();
   });
   document.addEventListener('keyup', e => {
     keys[e.code] = false;
-    if (e.code === 'Tab') { e.preventDefault(); $('board').classList.add('hidden'); }
+    if (e.code === 'Tab') { e.preventDefault(); $('board').classList.toggle('hidden', !entradaPad?.segurou('view')); }
   });
   document.addEventListener('wheel', e => {
     if (!locked) return;
-    const list = ORDEM_ARMAS.filter(id => id !== BAZOOKA || me.ammo[BAZOOKA] > 0);
-    const i = Math.max(0, list.indexOf(me.w));
-    setWeapon(list[(i + (e.deltaY > 0 ? 1 : list.length - 1)) % list.length]);
+    trocarArma(e.deltaY > 0 ? 1 : -1);
   });
 }
 
@@ -974,12 +1088,15 @@ function updateLocal(dt, now) {
   if (keys.KeyS || keys.ArrowDown) fz -= 1;
   if (keys.KeyD || keys.ArrowRight) fx += 1;
   if (keys.KeyA || keys.ArrowLeft) fx -= 1;
-  me.moving = !!(fx || fz);
+  if (!fx && !fz && entradaPad) { fx = entradaPad.movimento[0]; fz = -entradaPad.movimento[1]; }
+  const intensidade = Math.min(1, Math.hypot(fx, fz));
+  const pular = keys.Space || entradaPad?.segurou('a');
+  me.moving = intensidade > 0;
   const lento = me.lentoAte > now; // gosma de Bilus: anda mais devagar (só isso; nada mexe na câmera)
-  let ritmo = lento ? 0.55 : 1, correr = keys.ShiftLeft || keys.ShiftRight;
+  let ritmo = lento ? 0.55 : 1, correr = keys.ShiftLeft || keys.ShiftRight || corridaPad;
   // deslizar: segue reto na direção em que começou, cada vez mais devagar; pular encerra
-  if (me.desliza && (now >= me.desliza.fim || keys.Space || me.wet)) { me.desliza = null; me.deslizeEspera = now + DESLIZE.espera * 1000; }
-  me.ag = me.desliza ? 2 : keys.KeyC && !chatAberto ? 1 : 0;
+  if (me.desliza && (now >= me.desliza.fim || pular || me.wet)) { me.desliza = null; me.deslizeEspera = now + DESLIZE.espera * 1000; }
+  me.ag = me.desliza ? 2 : (keys.KeyC || entradaPad?.segurou('b')) && !chatAberto ? 1 : 0;
   if (me.desliza) {
     const t = 1 - (me.desliza.fim - now) / (DESLIZE.dura * 1000);
     ritmo *= DESLIZE.ritmoInicio + (DESLIZE.ritmoFim - DESLIZE.ritmoInicio) * t;
@@ -988,30 +1105,33 @@ function updateLocal(dt, now) {
     me.yaw = yaw; me.moving = true;
   } else {
     if (me.ag) { ritmo *= AGACHADO.ritmo; correr = false; }
-    passoFisica(world, me, { fx, fz, correr, pular: keys.Space, subirNadando: keys.Space, ritmo }, dt);
+    passoFisica(world, me, { fx, fz, correr, pular, subirNadando: pular, ritmo: ritmo * intensidade }, dt);
   }
   $('lentoAviso').classList.toggle('hidden', !lento);
   // altura do olho: desce e sobe suave ao agachar e deslizar (a câmera não inclina nem balança)
   const olho = me.ag === 2 ? DESLIZE.olho : me.ag === 1 ? AGACHADO.olho : PLAYER.eye;
   me.olho += (olho - me.olho) * Math.min(1, dt * 10);
   // mira de rifle (Mega Trovão, botão direito)
-  const mirando = mouseDir && WEAPONS[me.w].scope && !me.reloadUntil && locked;
+  const ativo = locked || partidaControle;
+  const gatilho = mouseDown || entradaPad?.segurou('rt');
+  const clique = clickQueued || entradaPad?.apertou('rt');
+  const mirando = (mouseDir || entradaPad?.segurou('lt')) && WEAPONS[me.w].scope && !me.reloadUntil && ativo;
   if (settings.zoom === 'instantaneo') me.zoom = mirando ? 1 : 0;
   else me.zoom = Math.max(0, Math.min(1, me.zoom + (mirando ? 1 : -1) * dt / 0.15));
 
   // tiro
   const w = WEAPONS[me.w];
   if (w.arco) { // arco: segure para esticar, solte para atirar
-    if (mouseDown && locked && roundPlaying && !me.puxando && !me.reloadUntil && now - me.lastShot[me.w] >= w.rate * 1000) {
-      if (me.ammo[me.w] > 0) me.puxando = now; else if (clickQueued) semFlechas(w);
+    if (gatilho && ativo && roundPlaying && !me.puxando && !me.reloadUntil && now - me.lastShot[me.w] >= w.rate * 1000) {
+      if (me.ammo[me.w] > 0) me.puxando = now; else if (clique) semFlechas(w);
     }
-    if (!mouseDown && me.puxando) { const f = Math.min(1, (now - me.puxando) / (w.carga * 1000)); me.puxando = 0; if (locked && roundPlaying) tryFire(now, f); }
+    if (!gatilho && me.puxando) { const f = Math.min(1, (now - me.puxando) / (w.carga * 1000)); me.puxando = 0; if (ativo && roundPlaying) tryFire(now, f); }
     clickQueued = false;
     return;
   }
-  const wantFire = w.auto ? mouseDown : clickQueued;
+  const wantFire = w.auto ? gatilho : clique;
   clickQueued = false;
-  if (wantFire && locked && roundPlaying) tryFire(now);
+  if (wantFire && ativo && roundPlaying) tryFire(now);
 }
 function semFlechas(w) {
   sfx('empty');
@@ -1364,6 +1484,7 @@ function frame(now) {
   if (!inGame) return;
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  atualizarControle(dt);
   updateLocal(dt, now);
   updateRemotes(dt);
   updateDarts(dt, now);
